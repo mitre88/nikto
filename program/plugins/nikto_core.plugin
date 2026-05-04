@@ -3544,22 +3544,29 @@ sub check_updates {
 
     # Compare epoch to manifest epoch
     # If remote epoch is greater OR remote version is greater:
-    if ($remote_epoch > $epoch
-        || ($remote_version ne '' && $remote_version ne $VARIABLES{'version'})) {
-        my $defer = $VARIABLES{'deferout'};
-        $VARIABLES{'deferout'} = 0;
+    my $is_git = (-d '.git' || -d '../.git' || -d '../../.git');
 
-        # Check if git install
-        my $is_git = (-d '.git' || -d '../.git' || -d '../../.git');
-        if ($is_git) {
+    # For stable releases, only compare versions (not epochs) to avoid
+    # false positives when stable releases are compared against git commit epochs
+    if ($is_git) {
+        # Git installations: use epoch comparison since we track commits
+        if ($remote_epoch > $epoch) {
+            my $defer = $VARIABLES{'deferout'};
+            $VARIABLES{'deferout'} = 0;
             nprint(
                 "+ Your Nikto installation is out of date. Please run 'git pull' to update to the latest version of Nikto."
-                );
+            );
+            $VARIABLES{'deferout'} = $defer;
         }
-        else {
+    }
+    else {
+        # Stable releases: compare versions semantically
+        if ($remote_version ne '' && $remote_version ne $VARIABLES{'version'}) {
+            my $defer = $VARIABLES{'deferout'};
+            $VARIABLES{'deferout'} = 0;
             nprint("+ Your Nikto installation is out of date.");
+            $VARIABLES{'deferout'} = $defer;
         }
-        $VARIABLES{'deferout'} = $defer;
     }
 }
 #######################################################################
